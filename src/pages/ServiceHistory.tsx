@@ -129,8 +129,6 @@ export default function ServiceHistory({
   const [showServiceSuggestions, setShowServiceSuggestions] =
     useState(false);
 
-  const [showCustomServiceForm, setShowCustomServiceForm] =
-    useState(false);
 
   const vehicleDropdownRef =
     useRef<HTMLDivElement | null>(null);
@@ -516,23 +514,11 @@ export default function ServiceHistory({
 
   const serviceOptions = {
     "Free Service": [
-      "General Inspection",
-      "Battery Check",
-      "12V Battery Check",
-      "Tyre Pressure Check",
-      "Tyre Rotation",
-      "Wheel Alignment",
-      "Brake Inspection",
-      "Brake Fluid Check",
-      "Coolant Level Check",
-      "Washer Fluid Top-up",
-      "Charging System Check",
-      "Charging Port Inspection",
-      "Software Update",
-      "Firmware Update",
-      "Road Test",
-      "Safety Inspection",
-      "Other",
+      "1st Free Service",
+      "2nd Free Service",
+      "3rd Free Service",
+      "4th Free Service",
+      "5th Free Service",
     ],
     "Paid Service": [
       "Oil Change",
@@ -567,24 +553,21 @@ export default function ServiceHistory({
       "General Repair",
       "Electrical Repair",
       "Body Repair",
-      "Other",
     ],
-    "Other Service": [],
   };
 
-  const serviceCategories = Object.keys(serviceOptions) as Array<
-    keyof typeof serviceOptions
-  >;
+  const serviceCategories = [
+    ...Object.keys(serviceOptions),
+    "Add Custom Service Type",
+  ] as Array<keyof typeof serviceOptions | "Add Custom Service Type">;
 
   const [selectedServiceCategory, setSelectedServiceCategory] =
-    useState<keyof typeof serviceOptions | "">("");
+    useState<keyof typeof serviceOptions | "Add Custom Service Type" | "">("");
 
-  const [selectedServiceToAdd, setSelectedServiceToAdd] = useState("");
-  const [otherServiceDetail, setOtherServiceDetail] = useState("");
-
-  const availableServices = selectedServiceCategory
-    ? serviceOptions[selectedServiceCategory]
-    : [];
+  const availableServices =
+    selectedServiceCategory && selectedServiceCategory !== "Add Custom Service Type"
+      ? serviceOptions[selectedServiceCategory]
+      : [];
 
   const filteredServiceOptions = useMemo(() => {
     const query = serviceSearch.trim().toLowerCase();
@@ -609,56 +592,40 @@ export default function ServiceHistory({
     [form.serviceType]
   );
 
-  function addServiceToForm() {
-    const selectedService = selectedServiceToAdd.trim();
-    const customDetail = otherServiceDetail.trim();
-    const customService = customServiceType.trim();
+  function addServiceToForm(serviceOverride?: string) {
+    const service = (serviceOverride ?? customServiceType).trim();
+    if (!service) return;
 
-    if (!selectedServiceCategory && !customService) return;
+    setForm((previous) => {
+      const existingServices = previous.serviceType
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
 
-    const isOtherCategory = selectedServiceCategory === "Other Service";
+      if (existingServices.some((item) => item.toLowerCase() === service.toLowerCase())) {
+        return previous;
+      }
 
-    const service =
-      customService
-        ? customService
-        : isOtherCategory
-          ? customDetail
-            ? `Other Service - ${customDetail}`
-            : ""
-          : selectedService === "Other"
-            ? customDetail
-              ? `${selectedServiceCategory} - Other - ${customDetail}`
-              : ""
-            : selectedService;
+      return {
+        ...previous,
+        serviceType: [...existingServices, service].join(", "),
+      };
+    });
 
-    if (!service) {
-      alert("Please enter the custom service detail.");
-      return;
-    }
-
-    if (selectedServiceTypes.some((selected) => selected.toLowerCase() === service.toLowerCase())) {
-      setSelectedServiceToAdd("");
-      setOtherServiceDetail("");
-      return;
-    }
-
-    setForm((previous) => ({
-      ...previous,
-      serviceType: [...selectedServiceTypes, service].join(", "),
-    }));
-
-    setSelectedServiceToAdd("");
-    setOtherServiceDetail("");
     setCustomServiceType("");
+    setServiceSearch("");
+    setShowServiceSuggestions(false);
   }
 
   function removeServiceFromForm(serviceToRemove: string) {
     setForm((previous) => ({
       ...previous,
-      serviceType: selectedServiceTypes
+      serviceType: previous.serviceType
+        .split(",")
+        .map((service) => service.trim())
         .filter(
           (service) =>
-            service.toLowerCase() !== serviceToRemove.toLowerCase()
+            service && service.toLowerCase() !== serviceToRemove.toLowerCase()
         )
         .join(", "),
     }));
@@ -727,13 +694,10 @@ export default function ServiceHistory({
       vehicle: primaryVehicleName,
     });
     setVehicleSearch(primaryVehicleName);
-    setSelectedServiceToAdd("");
     setSelectedServiceCategory("");
-    setOtherServiceDetail("");
     setCustomServiceType("");
     setServiceSearch("");
     setShowServiceSuggestions(false);
-    setShowCustomServiceForm(false);
     setShowVehicleSuggestions(false);
     setDraftStatus("idle");
 
@@ -885,24 +849,27 @@ export default function ServiceHistory({
           return;
         }
 
-        const serviceLabel = getNextServiceLabel(
-          selectedServiceCategory === "Free Service" ||
-          selectedServiceCategory === "Paid Service"
-            ? selectedServiceCategory
-            : form.serviceType.toLowerCase().startsWith("paid")
-              ? "Paid Service"
-              : "Free Service"
-        );
-
         const serviceDetails = form.serviceType
           .split(",")
           .map((service) => service.trim())
           .filter(Boolean)
           .join(", ");
 
+        const hasFreeService = selectedServiceCategory === "Free Service" ||
+          /^([1-5](st|nd|rd|th) Free Service)/i.test(serviceDetails);
+        const hasPaidService = selectedServiceCategory === "Paid Service" ||
+          /^paid service/i.test(serviceDetails);
+        const serviceLabel = hasFreeService
+          ? ""
+          : hasPaidService
+            ? getNextServiceLabel("Paid Service")
+            : "";
+
         const recordWithServiceLabel = {
           ...formToSave,
-          serviceType: `${serviceLabel} - ${serviceDetails}`,
+          serviceType: serviceLabel
+            ? `${serviceLabel} - ${serviceDetails}`
+            : serviceDetails,
         };
 
         const {
@@ -950,12 +917,9 @@ export default function ServiceHistory({
       setShowVehicleSuggestions(false);
 
       setSelectedServiceCategory("");
-      setSelectedServiceToAdd("");
-      setOtherServiceDetail("");
       setCustomServiceType("");
       setServiceSearch("");
       setShowServiceSuggestions(false);
-      setShowCustomServiceForm(false);
       setDraftStatus("idle");
 
       window.setTimeout(() => {
@@ -1469,10 +1433,8 @@ export default function ServiceHistory({
                 value={selectedServiceCategory}
                 onChange={(e) => {
                   const category =
-                    e.target.value as keyof typeof serviceOptions | "";
+                    e.target.value as keyof typeof serviceOptions | "Add Custom Service Type" | "";
                   setSelectedServiceCategory(category);
-                  setSelectedServiceToAdd("");
-                  setOtherServiceDetail("");
                   setServiceSearch("");
                   setShowServiceSuggestions(false);
                 }}
@@ -1485,7 +1447,7 @@ export default function ServiceHistory({
                 ))}
               </select>
 
-              {selectedServiceCategory !== "Other Service" && (
+              {selectedServiceCategory !== "Add Custom Service Type" && (
                 <div
                   className="evtoolkitCustomFieldControl"
                   ref={serviceDropdownRef}
@@ -1506,9 +1468,7 @@ export default function ServiceHistory({
                       }
                     }}
                     onChange={(e) => {
-                      const value = e.target.value;
-                      setServiceSearch(value);
-                      setSelectedServiceToAdd("");
+                      setServiceSearch(e.target.value);
                       setShowServiceSuggestions(true);
                     }}
                     onBlur={(e) => {
@@ -1525,6 +1485,7 @@ export default function ServiceHistory({
                     type="button"
                     aria-label="Show service list"
                     disabled={!selectedServiceCategory}
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       if (selectedServiceCategory) {
                         setShowServiceSuggestions((open) => !open);
@@ -1550,179 +1511,86 @@ export default function ServiceHistory({
                     ▾
                   </button>
 
-                  {selectedServiceCategory &&
-                    showServiceSuggestions && (
-                      <div
-                        style={{
-                          position: "relative",
-                          width: "100%",
-                          zIndex: 100,
-                          background: "#1f2937",
-                          border: "1px solid #374151",
-                          borderRadius: "8px",
-                          maxHeight: "220px",
-                          overflowY: "auto",
-                          boxShadow: "0 8px 20px rgba(0,0,0,0.35)",
-                        }}
-                      >
-                        {filteredServiceOptions.length > 0 ? (
-                          filteredServiceOptions.map((service) => (
-                            <button
-                              key={service}
-                              type="button"
-                              onClick={() => {
-                                setSelectedServiceToAdd(service);
-                                setServiceSearch(service);
-                                setShowServiceSuggestions(false);
-                                if (service !== "Other") {
-                                  setOtherServiceDetail("");
-                                }
-                              }}
-                              style={{
-                                display: "block",
-                                width: "100%",
-                                textAlign: "left",
-                                border: "none",
-                                borderBottom: "1px solid #374151",
-                                background: "transparent",
-                                color: "#f9fafb",
-                                padding: "10px 12px",
-                                cursor: "pointer",
-                              }}
-                              onMouseEnter={(e) => {
-                                e.currentTarget.style.background = "#374151";
-                              }}
-                              onMouseLeave={(e) => {
-                                e.currentTarget.style.background = "transparent";
-                              }}
-                            >
-                              {service}
-                            </button>
-                          ))
-                        ) : (
-                          <div
+                  {selectedServiceCategory && showServiceSuggestions && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: "100%",
+                        left: 0,
+                        width: "100%",
+                        zIndex: 100,
+                        background: "#1f2937",
+                        border: "1px solid #374151",
+                        borderRadius: "8px",
+                        maxHeight: "220px",
+                        overflowY: "auto",
+                        boxShadow: "0 8px 20px rgba(0,0,0,0.35)",
+                      }}
+                    >
+                      {filteredServiceOptions.length > 0 ? (
+                        filteredServiceOptions.map((service) => (
+                          <button
+                            key={service}
+                            type="button"
+                            onClick={() => addServiceToForm(service)}
                             style={{
+                              display: "block",
+                              width: "100%",
+                              textAlign: "left",
+                              border: "none",
+                              borderBottom: "1px solid #374151",
+                              background: "transparent",
+                              color: "#f9fafb",
                               padding: "10px 12px",
-                              color: "#9ca3af",
-                              fontSize: "13px",
+                              cursor: "pointer",
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.background = "#374151";
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.background = "transparent";
                             }}
                           >
-                            No matching service found. Use ＋ Or Add Custom Service.
-                          </div>
-                        )}
-                      </div>
-                    )}
+                            {service}
+                          </button>
+                        ))
+                      ) : (
+                        <div
+                          style={{
+                            padding: "10px 12px",
+                            color: "#9ca3af",
+                            fontSize: "13px",
+                          }}
+                        >
+                          No matching service found.
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
-              {(selectedServiceCategory === "Other Service" || selectedServiceToAdd === "Other") && (
-                <input
-                  type="text"
-                  value={otherServiceDetail}
-                  onChange={(e) => setOtherServiceDetail(e.target.value)}
-                  onBlur={handleAutosaveBlur}
-                  placeholder="Enter custom service detail"
-                  aria-label="Custom service detail"
-                  style={{ flex: 1 }}
-                />
-              )}
-
-              <button
-                type="button"
-                className="saveButton evtoolkitCustomFieldButton"
-                onClick={() => {
-                  setShowCustomServiceForm((value) => !value);
-                  setCustomServiceType("");
-                }}
-                style={{
-                  height: "46px",
-                  alignSelf: "flex-start",
-                  marginTop: "6px",
-                  boxSizing: "border-box",
-                }}
-              >
-                ＋ Add Custom Service
-              </button>
-
-              {!showCustomServiceForm &&
-                selectedServiceCategory &&
-                (selectedServiceToAdd ||
-                  otherServiceDetail.trim()) && (
-                  <button
-                    type="button"
-                    className="saveButton evtoolkitCustomFieldButton"
-                    style={{
-                      height: "46px",
-                      alignSelf: "flex-start",
-                      marginTop: "6px",
-                      boxSizing: "border-box",
-                    }}
-                    onClick={addServiceToForm}
-                  >
-                    ＋ Add
-                  </button>
-                )}
-            </div>
-
-            {showCustomServiceForm && (
-              <div
-                style={{
-                  marginTop: "10px",
-                  padding: "12px",
-                  border: "1px solid #e5e7eb",
-                  borderRadius: "8px",
-                }}
-              >
+              {selectedServiceCategory === "Add Custom Service Type" && (
                 <input
                   type="text"
                   value={customServiceType}
                   onChange={(e) => setCustomServiceType(e.target.value)}
-                  onBlur={handleAutosaveBlur}
-                  placeholder="Enter custom service name"
-                  aria-label="Custom service name"
-                  style={{ width: "100%" }}
-                />
-
-                <div
-                  style={{
-                    display: "flex",
-                    gap: "8px",
-                    marginTop: "10px",
+                  onBlur={() => {
+                    handleAutosaveBlur();
+                    if (customServiceType.trim()) addServiceToForm();
                   }}
-                >
-                  <button
-                    type="button"
-                    className="saveButton"
-                    disabled={!customServiceType.trim()}
-                    onClick={() => {
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
                       addServiceToForm();
-                      setShowCustomServiceForm(false);
-                    }}
-                  >
-                    Save Custom Service
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowCustomServiceForm(false);
-                      setCustomServiceType("");
-                    }}
-                    style={{
-                      background: "#dc2626",
-                      color: "#ffffff",
-                      border: "none",
-                      borderRadius: "6px",
-                      padding: "10px 14px",
-                      cursor: "pointer",
-                      fontWeight: 600,
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
+                    }
+                  }}
+                  placeholder="Enter custom service type"
+                  aria-label="Custom service type"
+                  style={{ flex: 1 }}
+                />
+              )}
+            </div>
 
             {selectedServiceTypes.length > 0 && (
               <div
@@ -1749,12 +1617,9 @@ export default function ServiceHistory({
                     }}
                   >
                     {service}
-
                     <button
                       type="button"
-                      onClick={() =>
-                        removeServiceFromForm(service)
-                      }
+                      onClick={() => removeServiceFromForm(service)}
                       style={{
                         border: "none",
                         background: "transparent",
@@ -1780,8 +1645,7 @@ export default function ServiceHistory({
                   marginTop: "6px",
                 }}
               >
-                Select Free Service or Paid Service, choose the services
-                performed, and press Add. You can add multiple services.
+                Choose a service type and select the services performed. Each selection is added immediately; use × to remove a service before saving the record.
               </p>
             )}
 
