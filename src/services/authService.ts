@@ -70,7 +70,8 @@ export async function signUp(
   password: string,
   firstName: string,
   lastName: string,
-  phone: string
+  phone: string,
+  selectedPlan: "free" | "premium" = "free"
 ) {
   const {
     data,
@@ -88,6 +89,8 @@ export async function signUp(
           phone,
           full_name:
             `${firstName} ${lastName}`.trim(),
+          registration_plan: selectedPlan,
+          premium_payment_pending: selectedPlan === "premium",
         },
       },
     });

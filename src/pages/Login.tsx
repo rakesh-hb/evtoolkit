@@ -246,7 +246,8 @@ export default function Login({
         password,
         firstName.trim(),
         lastName.trim(),
-        phone.trim()
+        phone.trim(),
+        selectedPlan
       );
 
       /*
@@ -259,13 +260,13 @@ export default function Login({
       if (result.session) {
         alert(
           selectedPlan === "premium"
-            ? "Account created successfully.\n\nPremium is selected. Complete the ₹69 one-time payment to activate Premium features."
+            ? "Account created successfully.\n\nPremium is selected. After email verification, sign in and EV Toolkit will open Premium checkout options automatically."
             : "Account created successfully."
         );
       } else {
         alert(
           selectedPlan === "premium"
-            ? "Account created successfully.\n\nPlease check your email to confirm your account. If you do not see the email in your inbox, please check your spam or junk folder too. After confirmation, complete the ₹69 one-time payment to activate Premium features."
+            ? "Account created successfully.\n\nPlease check your email to confirm your account. If you do not see the email in your inbox, please check your spam or junk folder too. After confirming your email, sign in to securely open the payment screen. You must complete the ₹69 Premium payment before accessing EV Toolkit."
             : "Account created successfully.\n\nPlease check your email to confirm your account before signing in. If you do not see the email in your inbox, please check your spam or junk folder too."
         );
       }

@@ -181,6 +181,43 @@ function Settings({ onNavigate }: SettingsProps) {
   const [verifyingPremiumPayment, setVerifyingPremiumPayment] =
     useState(false);
 
+  const [showPaymentGatewayChoice, setShowPaymentGatewayChoice] =
+    useState(false);
+
+  // Automatically show checkout choices for Premium registration users.
+  // Payment begins only after choosing a gateway; Premium is granted only
+  // after successful server-side payment verification.
+  useEffect(() => {
+    let cancelled = false;
+
+    const openPendingRegistrationPayment = async () => {
+      try {
+        const { data, error } = await supabase.auth.getUser();
+        if (error || !data.user || cancelled) return;
+
+        const registrationPlan = data.user.user_metadata?.registration_plan;
+        const paymentPending =
+          data.user.user_metadata?.premium_payment_pending === true;
+
+        if (
+          registrationPlan === "premium" &&
+          paymentPending &&
+          !cancelled
+        ) {
+          setShowPaymentGatewayChoice(true);
+        }
+      } catch (error) {
+        console.error("Unable to check pending registration payment:", error);
+      }
+    };
+
+    void openPendingRegistrationPayment();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
 
   const [familyMembers, setFamilyMembers] =
     useState<FamilyMember[]>([]);
@@ -281,6 +318,27 @@ function Settings({ onNavigate }: SettingsProps) {
   useEffect(() => {
     void loadFamilyData();
     void loadVehicleSettings();
+  }, []);
+
+
+  // PhonePe returns to the app with merchantOrderId in the query string.
+  // Premium is activated only after the server verifies the order with PhonePe.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const merchantOrderId = params.get("merchantOrderId");
+
+    if (!merchantOrderId) return;
+
+    // Remove the order ID from the visible URL before making the verification call.
+    params.delete("merchantOrderId");
+    const cleanQuery = params.toString();
+    window.history.replaceState(
+      {},
+      document.title,
+      `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}${window.location.hash}`
+    );
+
+    void handleVerifyPhonePePayment(merchantOrderId);
   }, []);
 
   useEffect(() => {
@@ -1241,6 +1299,88 @@ function Settings({ onNavigate }: SettingsProps) {
   }
 
 
+  async function handleCreatePhonePePayment() {
+    if (creatingPremiumOrder || verifyingPremiumPayment) return;
+
+    if (subscriptionPlan === "premium" || subscriptionPlan === "premium_plus") {
+      alert("This account already has an active Premium plan.");
+      return;
+    }
+
+    setCreatingPremiumOrder(true);
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        "phonepe-create-payment",
+        { body: {} }
+      );
+
+      if (error) {
+        console.error("PhonePe create payment function error:", error);
+        throw new Error(error.message || "Unable to start PhonePe payment.");
+      }
+
+      if (!data?.success || !data?.checkoutUrl || !data?.merchantOrderId) {
+        throw new Error(data?.error || "PhonePe checkout was not created.");
+      }
+
+      // Keep the order ID on the return URL so Settings can verify it after checkout.
+      const checkoutUrl = new URL(data.checkoutUrl);
+      const returnUrl = new URL(
+        "https://evtoolkit.rockytales.workers.dev/payment-result"
+      );
+      returnUrl.searchParams.set("merchantOrderId", String(data.merchantOrderId));
+      checkoutUrl.searchParams.set("redirectUrl", returnUrl.toString());
+
+      window.location.assign(checkoutUrl.toString());
+    } catch (error) {
+      console.error("PhonePe payment start error:", error);
+      alert(error instanceof Error ? error.message : "Unable to start PhonePe payment.");
+    } finally {
+      setCreatingPremiumOrder(false);
+    }
+  }
+
+  async function handleVerifyPhonePePayment(merchantOrderId: string) {
+    if (verifyingPremiumPayment) return;
+    setVerifyingPremiumPayment(true);
+
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        "phonepe-verify-payment",
+        { body: { merchantOrderId } }
+      );
+
+      if (error) {
+        console.error("PhonePe verification function error:", error);
+        throw new Error(error.message || "PhonePe payment verification failed.");
+      }
+
+      if (!data?.success || !data?.verified || data?.plan !== "premium") {
+        if (data?.state && data.state !== "COMPLETED") {
+          alert(`PhonePe payment status: ${data.state}. Premium has not been activated.`);
+          return;
+        }
+        throw new Error(data?.error || "PhonePe payment could not be verified.");
+      }
+
+      const refreshedPlan = await getCurrentPlan();
+      setSubscriptionPlan(refreshedPlan);
+
+      await supabase.auth.updateUser({ data: { premium_payment_pending: false } });
+
+      alert("PhonePe payment verified successfully.\\n\\nYour Premium plan is now active.");
+    } catch (error) {
+      console.error("PhonePe payment verification error:", error);
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Payment verification could not be completed. Please contact support before retrying."
+      );
+    } finally {
+      setVerifyingPremiumPayment(false);
+    }
+  }
+
   async function handleCreatePremiumOrder() {
     if (
       creatingPremiumOrder ||
@@ -2167,19 +2307,13 @@ function Settings({ onNavigate }: SettingsProps) {
 
             <button
               className="primaryButton"
-              disabled={
-                creatingPremiumOrder ||
-                verifyingPremiumPayment
-              }
-              onClick={() =>
-                void handleCreatePremiumOrder()
-              }
-              style={{
-                marginTop: "16px",
-              }}
+              type="button"
+              disabled={creatingPremiumOrder || verifyingPremiumPayment}
+              onClick={() => setShowPaymentGatewayChoice(true)}
+              style={{ marginTop: 16 }}
             >
               {creatingPremiumOrder
-                ? "Creating Payment Order..."
+                ? "Starting Payment..."
                 : verifyingPremiumPayment
                   ? "Verifying Payment..."
                   : "Upgrade to Premium — ₹69"}
@@ -4218,6 +4352,35 @@ function Settings({ onNavigate }: SettingsProps) {
         </div>
       )}
 
+      {showPaymentGatewayChoice && subscriptionPlan === "free" && (
+        <div role="dialog" aria-modal="true" aria-labelledby="payment-gateway-title"
+          style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,.68)",
+            display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}
+          onClick={() => setShowPaymentGatewayChoice(false)}>
+          <div className="card" style={{ width: "100%", maxWidth: 420, padding: 24 }}
+            onClick={(event) => event.stopPropagation()}>
+            <h3 id="payment-gateway-title">Upgrade to Premium</h3>
+            <p style={{ color: "#6b7280", fontSize: 14, lineHeight: 1.5 }}>
+              ₹69 one-time payment. Select your preferred payment gateway.
+            </p>
+            <button className="primaryButton" type="button"
+              disabled={creatingPremiumOrder || verifyingPremiumPayment}
+              onClick={() => { setShowPaymentGatewayChoice(false); void handleCreatePremiumOrder(); }}
+              style={{ width: "100%", marginTop: 12 }}>Pay with Razorpay</button>
+            <button className="primaryButton" type="button"
+              disabled={creatingPremiumOrder || verifyingPremiumPayment}
+              onClick={() => { setShowPaymentGatewayChoice(false); void handleCreatePhonePePayment(); }}
+              style={{ width: "100%", marginTop: 10, background: "#5f259f", color: "#fff",
+                border: "1px solid #5f259f" }}>
+              Pay with PhonePe
+            </button>
+            <button className="primaryButton" type="button"
+              onClick={() => setShowPaymentGatewayChoice(false)}
+              style={{ width: "50%", display: "block", margin: "10px auto 0",
+                background: "#334155", color: "#fff", border: "1px solid #475569" }}>Cancel</button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

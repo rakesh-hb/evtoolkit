@@ -125,6 +125,9 @@ function App() {
   const [page, setPage] =
     useState("dashboard");
 
+  const [registrationPaymentRequired, setRegistrationPaymentRequired] =
+    useState(false);
+
   const [drawerOpen, setDrawerOpen] =
     useState(false);
 
@@ -179,7 +182,43 @@ function App() {
       const currentCheckId = ++authCheckId.current;
       const userId = session.user.id;
 
-      setPage("dashboard");
+      const registrationPlan =
+        session.user.user_metadata?.registration_plan;
+
+      const premiumPaymentPending =
+        session.user.user_metadata?.premium_payment_pending === true;
+
+      // Premium registrants cannot enter the app until an active Premium
+      // subscription is confirmed in the database.
+      const checkRegistrationPayment = async () => {
+        if (registrationPlan !== "premium" || !premiumPaymentPending) {
+          setRegistrationPaymentRequired(false);
+          setPage("dashboard");
+          return;
+        }
+
+        const { data: subscription, error: subscriptionError } =
+          await supabase
+            .from("user_subscriptions")
+            .select("plan,status")
+            .eq("user_id", userId)
+            .in("plan", ["premium", "premium_plus"])
+            .eq("status", "active")
+            .maybeSingle();
+
+        if (subscriptionError) {
+          console.error("Unable to check registration payment status:", subscriptionError);
+        }
+
+        const paid = !subscriptionError &&
+          subscription?.plan === "premium" &&
+          subscription?.status === "active";
+
+        setRegistrationPaymentRequired(!paid);
+        setPage(paid ? "dashboard" : "settings");
+      };
+
+      void checkRegistrationPayment();
       setDrawerOpen(false);
       setShowWhatsNew(false);
       setActiveAnnouncement(null);
@@ -560,6 +599,13 @@ function App() {
   function navigateTo(
     selectedPage: string
   ) {
+    if (registrationPaymentRequired && selectedPage !== "settings") {
+      alert("Please complete your Premium payment to access EV Toolkit.");
+      setPage("settings");
+      setDrawerOpen(false);
+      return;
+    }
+
     setPage(selectedPage);
     setDrawerOpen(false);
   }
@@ -571,6 +617,10 @@ function App() {
    */
 
   function renderPage() {
+    if (registrationPaymentRequired) {
+      return <Settings onNavigate={navigateTo} />;
+    }
+
     switch (page) {
       case "dashboard":
         return (
