@@ -329,6 +329,74 @@ function App() {
     wasAuthenticated.current = isAuthenticated;
   }, [session, loading]);
 
+  // Handle PhonePe return globally, so verification does not depend on Settings being mounted.
+  useEffect(() => {
+    if (loading || !session) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const merchantOrderId = params.get("merchantOrderId");
+    if (!merchantOrderId) return;
+
+    // Remove the order ID from the URL to prevent duplicate verification on rerender.
+    params.delete("merchantOrderId");
+    const cleanQuery = params.toString();
+    window.history.replaceState(
+      {},
+      document.title,
+      `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}${window.location.hash}`
+    );
+
+    let cancelled = false;
+    const verifyReturnedPayment = async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke(
+          "phonepe-verify-payment",
+          { body: { merchantOrderId } }
+        );
+        if (error) throw error;
+        if (!data?.success || !data?.verified || data?.plan !== "premium") {
+          console.error("PhonePe return verification was not successful:", data);
+          if (!cancelled) {
+            alert(data?.state
+              ? `PhonePe payment status: ${data.state}. Premium has not been activated yet.`
+              : data?.error || "PhonePe payment could not be verified. Please open Settings and retry verification.");
+          }
+          return;
+        }
+
+        // Confirm activation from Supabase before unlocking the app.
+        const { data: subscription, error: subscriptionError } = await supabase
+          .from("user_subscriptions")
+          .select("plan,status")
+          .eq("user_id", session.user.id)
+          .in("plan", ["premium", "premium_plus"])
+          .eq("status", "active")
+          .maybeSingle();
+        if (subscriptionError) throw subscriptionError;
+        if (!subscription || subscription.status !== "active") {
+          throw new Error("Payment was verified, but the active Premium subscription is not yet visible. Please retry verification in Settings.");
+        }
+
+        await supabase.auth.updateUser({ data: { premium_payment_pending: false } });
+        if (!cancelled) {
+          setRegistrationPaymentRequired(false);
+          setPage("dashboard");
+          alert("PhonePe payment verified successfully. Your Premium plan is now active.");
+        }
+      } catch (error) {
+        console.error("PhonePe return verification error:", error);
+        if (!cancelled) {
+          alert(error instanceof Error
+            ? error.message
+            : "Payment verification could not be completed. Please open Settings and retry verification.");
+        }
+      }
+    };
+
+    void verifyReturnedPayment();
+    return () => { cancelled = true; };
+  }, [session, loading]);
+
   // Re-check Premium entitlement after payment verification updates auth metadata.
   // Payment completion occurs during an existing login, not a new login.
   useEffect(() => {
