@@ -329,6 +329,70 @@ function App() {
     wasAuthenticated.current = isAuthenticated;
   }, [session, loading]);
 
+  // Re-check Premium entitlement after payment verification updates auth metadata.
+  // Payment completion occurs during an existing login, not a new login.
+  useEffect(() => {
+    if (loading || !session) return;
+
+    const registrationPlan = session.user.user_metadata?.registration_plan;
+    const paymentPending =
+      session.user.user_metadata?.premium_payment_pending === true;
+
+    if (registrationPlan !== "premium") {
+      setRegistrationPaymentRequired(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    const refreshRegistrationEntitlement = async () => {
+      const { data: subscription, error } = await supabase
+        .from("user_subscriptions")
+        .select("plan,status")
+        .eq("user_id", session.user.id)
+        .in("plan", ["premium", "premium_plus"])
+        .eq("status", "active")
+        .maybeSingle();
+
+      if (cancelled) return;
+
+      if (error) {
+        console.error("Unable to refresh Premium entitlement:", error);
+        return;
+      }
+
+      const paid =
+        subscription?.status === "active" &&
+        (subscription.plan === "premium" ||
+          subscription.plan === "premium_plus");
+
+      if (paid) {
+        setRegistrationPaymentRequired(false);
+        setPage("dashboard");
+
+        if (paymentPending) {
+          await supabase.auth.updateUser({
+            data: { premium_payment_pending: false },
+          });
+        }
+      } else if (paymentPending) {
+        setRegistrationPaymentRequired(true);
+        setPage("settings");
+      }
+    };
+
+    void refreshRegistrationEntitlement();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    session?.user.id,
+    session?.user.user_metadata?.registration_plan,
+    session?.user.user_metadata?.premium_payment_pending,
+    loading,
+  ]);
+
   const isAccountDeletionPage =
     window.location.pathname === "/delete-account";
 

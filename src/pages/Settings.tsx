@@ -1323,15 +1323,9 @@ function Settings({ onNavigate }: SettingsProps) {
         throw new Error(data?.error || "PhonePe checkout was not created.");
       }
 
-      // Keep the order ID on the return URL so Settings can verify it after checkout.
-      const checkoutUrl = new URL(data.checkoutUrl);
-      const returnUrl = new URL(
-        "https://evtoolkit.rockytales.workers.dev/payment-result"
-      );
-      returnUrl.searchParams.set("merchantOrderId", String(data.merchantOrderId));
-      checkoutUrl.searchParams.set("redirectUrl", returnUrl.toString());
-
-      window.location.assign(checkoutUrl.toString());
+      // The Edge Function embeds merchantOrderId in PhonePe's
+      // server-side merchant redirect URL. Use the returned checkout URL.
+      window.location.assign(data.checkoutUrl);
     } catch (error) {
       console.error("PhonePe payment start error:", error);
       alert(error instanceof Error ? error.message : "Unable to start PhonePe payment.");
@@ -1367,6 +1361,7 @@ function Settings({ onNavigate }: SettingsProps) {
       setSubscriptionPlan(refreshedPlan);
 
       await supabase.auth.updateUser({ data: { premium_payment_pending: false } });
+      setShowPaymentGatewayChoice(false);
 
       alert("PhonePe payment verified successfully.\\n\\nYour Premium plan is now active.");
     } catch (error) {
