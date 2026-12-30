@@ -743,7 +743,7 @@ export default function TyreHistory({ onNavigate }: TyreHistoryProps) {
           )
         ) {
           alert(
-            `The Free plan is limited to ${FREE_LIMITS.tyreHistory} tyre history records. Upgrade to Premium for ₹69 one-time to add more tyre history records.`
+            `The Free plan is limited to ${FREE_LIMITS.tyreHistory} tyre history records. Upgrade to Premium for ₹119 one-time to add more tyre history records.`
           );
 
           return;

@@ -585,7 +585,7 @@ export default function UserProfile() {
         String(data.order_id);
 
       const paymentAmount =
-        Number(data.amount ?? 6900);
+        Number(data.amount ?? 11900);
 
       const currency =
         String(data.currency ?? "INR");
@@ -991,7 +991,7 @@ export default function UserProfile() {
                   }}
                 >
                   You are currently using the Free plan.
-                  Premium is a ₹69 one-time payment and
+                  Premium is a ₹119 one-time payment and
                   unlocks additional EV Toolkit features.
                 </p>
 
@@ -1012,7 +1012,7 @@ export default function UserProfile() {
                     ? "Creating Payment Order..."
                     : verifyingPremiumPayment
                       ? "Verifying Payment..."
-                      : "Upgrade to Premium — ₹69"}
+                      : "Upgrade to Premium — ₹119"}
                 </button>
 
                 <p
@@ -1313,7 +1313,7 @@ export default function UserProfile() {
             onClick={(event) => event.stopPropagation()}>
             <h3 id="payment-gateway-title">Upgrade to Premium</h3>
             <p style={{ color: "#6b7280", fontSize: 14, lineHeight: 1.5 }}>
-              ₹69 one-time payment. Select your preferred payment gateway.
+              ₹119 one-time payment. Select your preferred payment gateway.
             </p>
             <button className="primaryButton" type="button"
               disabled={creatingPremiumOrder || verifyingPremiumPayment}

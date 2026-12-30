@@ -843,7 +843,7 @@ export default function ServiceHistory({
           )
         ) {
           alert(
-            `The Free plan is limited to ${FREE_LIMITS.serviceHistory} service history records. Upgrade to Premium for ₹69 one-time to add more service history records.`
+            `The Free plan is limited to ${FREE_LIMITS.serviceHistory} service history records. Upgrade to Premium for ₹119 one-time to add more service history records.`
           );
 
           return;

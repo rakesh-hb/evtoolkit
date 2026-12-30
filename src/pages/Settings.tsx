@@ -1437,7 +1437,7 @@ function Settings({ onNavigate }: SettingsProps) {
         String(data.order_id);
 
       const paymentAmount =
-        Number(data.amount ?? 6900);
+        Number(data.amount ?? 11900);
 
       const currency =
         String(data.currency ?? "INR");
@@ -2296,7 +2296,7 @@ function Settings({ onNavigate }: SettingsProps) {
               }}
             >
               You are currently using the Free plan.
-              Premium is a ₹69 one-time payment and unlocks
+              Premium is a ₹119 one-time payment and unlocks
               additional EV Toolkit features.
             </p>
 
@@ -2311,7 +2311,7 @@ function Settings({ onNavigate }: SettingsProps) {
                 ? "Starting Payment..."
                 : verifyingPremiumPayment
                   ? "Verifying Payment..."
-                  : "Upgrade to Premium — ₹69"}
+                  : "Upgrade to Premium — ₹119"}
             </button>
 
             <p
@@ -3101,7 +3101,7 @@ function Settings({ onNavigate }: SettingsProps) {
               }}
             >
               Family Sharing is available with Premium for
-              ₹69 one-time. Upgrade to add and invite family
+              ₹119 one-time. Upgrade to add and invite family
               members.
             </div>
           </div>
@@ -4356,7 +4356,7 @@ function Settings({ onNavigate }: SettingsProps) {
             onClick={(event) => event.stopPropagation()}>
             <h3 id="payment-gateway-title">Upgrade to Premium</h3>
             <p style={{ color: "#6b7280", fontSize: 14, lineHeight: 1.5 }}>
-              ₹69 one-time payment. Select your preferred payment gateway.
+              ₹119 one-time payment. Select your preferred payment gateway.
             </p>
             <button className="primaryButton" type="button"
               disabled={creatingPremiumOrder || verifyingPremiumPayment}

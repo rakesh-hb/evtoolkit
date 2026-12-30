@@ -240,7 +240,7 @@ export default function About({
         <h3>💳 Subscription Plans</h3>
 
         <p>
-          EV Toolkit has three subscription levels. Premium is a ₹69
+          EV Toolkit has three subscription levels. Premium is a ₹119
           one-time payment. Premium Plus is a separate subscription
           plan whose pricing and activation will be announced in a
           future release.
@@ -260,7 +260,7 @@ export default function About({
             Document Vault service.
           </li>
           <li>
-            <strong>Premium — ₹69 one-time:</strong> unlimited
+            <strong>Premium — ₹119 one-time:</strong> unlimited
             records, unlimited charging sessions, up to 4 family
             members, Full Analytics, Analytics PDF export, and
             manual local Backup &amp; Restore.
@@ -880,7 +880,7 @@ export default function About({
                 </ul>
 
                 <p>
-                  <strong>Premium — ₹69 one-time payment:</strong>
+                  <strong>Premium — ₹119 one-time payment:</strong>
                 </p>
                 <ul>
                   <li>
@@ -951,7 +951,7 @@ export default function About({
                 </ul>
 
                 <p>
-                  The Premium ₹69 purchase is a one-time payment, not
+                  The Premium ₹119 purchase is a one-time payment, not
                   a recurring Premium charge. Premium Plus is a
                   separate subscription product and is currently
                   presented as coming in the future.

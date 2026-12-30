@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
  * EV TOOLKIT SUBSCRIPTION SERVICE
  * =========================================================
  *
- * Premium is currently a ₹69 one-time purchase.
+ * Premium is currently a ₹119 one-time purchase.
  *
  * IMPORTANT:
  * - This service reads the user's entitlement from Supabase.
@@ -49,7 +49,7 @@ export const SUBSCRIPTION_PLANS = {
   },
   premium: {
     name: "Premium",
-    price: 69,
+    price: 119,
     currency: "INR",
     purchaseType: "one_time",
   },
@@ -317,10 +317,10 @@ export function getUpgradeMessage(
   limit?: number
 ): string {
   if (typeof limit === "number") {
-    return `${featureName} is limited to ${limit} on the Free plan. Upgrade to Premium for ₹69 one-time to unlock more.`;
+    return `${featureName} is limited to ${limit} on the Free plan. Upgrade to Premium for ₹119 one-time to unlock more.`;
   }
 
-  return `${featureName} is available with Premium for ₹69 one-time.`;
+  return `${featureName} is available with Premium for ₹119 one-time.`;
 }
 
 

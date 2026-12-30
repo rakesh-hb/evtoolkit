@@ -1063,7 +1063,7 @@ export default function DocumentVault({
           )
         ) {
           alert(
-            `The Free plan is limited to ${FREE_LIMITS.documents} documents. Upgrade to Premium for ₹69 one-time to add more documents.`
+            `The Free plan is limited to ${FREE_LIMITS.documents} documents. Upgrade to Premium for ₹119 one-time to add more documents.`
           );
 
           return;

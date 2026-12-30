@@ -2289,7 +2289,7 @@ function Analytics({
               }}
             >
               📄 Analytics PDF Export is available with Premium and Premium Plus.
-              Premium is ₹69 one-time.
+              Premium is ₹119 one-time.
             </div>
           ) : (
             <Suspense

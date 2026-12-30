@@ -266,7 +266,7 @@ export default function Login({
       } else {
         alert(
           selectedPlan === "premium"
-            ? "Account created successfully.\n\nPlease check your email to confirm your account. If you do not see the email in your inbox, please check your spam or junk folder too. After confirming your email, sign in to securely open the payment screen. You must complete the ₹69 Premium payment before accessing EV Toolkit."
+            ? "Account created successfully.\n\nPlease check your email to confirm your account. If you do not see the email in your inbox, please check your spam or junk folder too. After confirming your email, sign in to securely open the payment screen. You must complete the ₹119 Premium payment before accessing EV Toolkit."
             : "Account created successfully.\n\nPlease check your email to confirm your account before signing in. If you do not see the email in your inbox, please check your spam or junk folder too."
         );
       }
@@ -650,7 +650,7 @@ export default function Login({
                       marginTop: 4,
                     }}
                   >
-                    ₹69
+                    ₹119
                   </div>
 
                   <div
@@ -787,7 +787,7 @@ export default function Login({
                 }}
               >
                 {selectedPlan === "premium"
-                  ? "Premium access is activated only after the ₹69 one-time payment is successfully verified."
+                  ? "Premium access is activated only after the ₹119 one-time payment is successfully verified."
                   : "Free access is available without payment. Premium Plus is coming in the future."}
               </div>
             </div>

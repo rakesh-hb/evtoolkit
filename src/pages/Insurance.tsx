@@ -1504,7 +1504,7 @@ export default function Insurance({
           )
         ) {
           alert(
-            `The Free plan is limited to ${FREE_LIMITS.insurance} insurance policy. Upgrade to Premium for ₹69 one-time to add more insurance policies.`
+            `The Free plan is limited to ${FREE_LIMITS.insurance} insurance policy. Upgrade to Premium for ₹119 one-time to add more insurance policies.`
           );
 
           return;
